@@ -42,7 +42,7 @@ wrangler deploy
   ```
   (The replay id and uploader UUID are both shown on the replay's page.)
 - Uploaders are **cryptographically verified** Minecraft accounts (the same handshake real servers use), so a name on a profile really is that account.
-- **Costs**: free until you're big. Cloudflare's free tier covers 10 GB of replays (roughly 2,000–5,000 typical clips), 100k API requests/day, and R2 has no download-bandwidth fees. GitHub Pages is free.
+- **Costs**: free until you're big. Cloudflare's free tier covers 10 GB of storage, 100k API requests/day, and R2 has no download-bandwidth fees. GitHub Pages is free. Note: since v0.2.0 players can attach an **MP4 screen recording** to each clip — videos are ~20–100× larger than replay files (a 5-minute 720p clip is roughly 50–100 MB), so the 10 GB fills after roughly 100–200 videos; watch usage in the Cloudflare dashboard (R2 → replayvault-replays) and consider the paid tier ($0.015/GB-month) if the community grows.
 - Limits you can tune in `backend/wrangler.jsonc`: max upload size (default 150 MB), max replay duration (default 2 h).
 
 ## Optional later

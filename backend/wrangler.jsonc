@@ -28,7 +28,9 @@
     // Max accepted .mcpr upload size in bytes (default 150 MB).
     "MAX_UPLOAD_BYTES": "157286400",
     // Max accepted replay duration in milliseconds (default 2 hours).
-    "MAX_DURATION_MS": "7200000"
+    "MAX_DURATION_MS": "7200000",
+    // Max accepted clip video (mp4) size in bytes (default 200 MB).
+    "MAX_VIDEO_BYTES": "209715200"
   },
 
   // Secrets are NOT set in this file. Before deploying, run:

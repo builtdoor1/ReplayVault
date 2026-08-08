@@ -29,6 +29,10 @@ public final class RvConfig {
     public boolean hudEnabled = true;
     public boolean showHints = true;
     public int minSegmentSeconds = 2;
+    /** Record an OBS-style screen capture of each clip and attach it to the upload. */
+    public boolean captureVideo = true;
+    public int videoFps = 30;
+    public int videoHeight = 720;
 
     public static RvConfig get() {
         if (instance == null) {
@@ -77,6 +81,10 @@ public final class RvConfig {
         siteBaseUrl = normalizeUrl(siteBaseUrl, "website URL");
         if (minSegmentSeconds < 1) minSegmentSeconds = 1;
         if (minSegmentSeconds > 60) minSegmentSeconds = 60;
+        if (videoFps < 15) videoFps = 15;
+        if (videoFps > 60) videoFps = 60;
+        if (videoHeight < 360) videoHeight = 360;
+        if (videoHeight > 1440) videoHeight = 1440;
     }
 
     private static String normalizeUrl(String s, String what) {

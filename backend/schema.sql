@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS replays (
   protocol      INTEGER,
   server_name   TEXT,
   players_json  TEXT,                -- JSON array of UUID strings from metaData.players
-  has_thumbnail INTEGER NOT NULL DEFAULT 0
+  has_thumbnail INTEGER NOT NULL DEFAULT 0,
+  has_video INTEGER NOT NULL DEFAULT 0
 );
 
 -- Duplicate guard: one copy of a given file per uploader.

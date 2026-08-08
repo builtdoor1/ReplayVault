@@ -61,6 +61,22 @@ public final class ModMenuIntegration implements ModMenuApi {
                     .setSaveConsumer(v -> config.minSegmentSeconds = v)
                     .build());
 
+            ConfigCategory videoCat = builder.getOrCreateCategory(Component.literal("Video"));
+            videoCat.addEntry(e.startBooleanToggle(Component.literal("Capture clip video"), config.captureVideo)
+                    .setDefaultValue(true)
+                    .setTooltip(Component.literal("Records your screen (like OBS) while a clip records and attaches the MP4 to the upload. Needs ffmpeg — run /rvault ffmpeg once."))
+                    .setSaveConsumer(v -> config.captureVideo = v)
+                    .build());
+            videoCat.addEntry(e.startIntSlider(Component.literal("Video FPS"), config.videoFps, 15, 60)
+                    .setDefaultValue(30)
+                    .setSaveConsumer(v -> config.videoFps = v)
+                    .build());
+            videoCat.addEntry(e.startIntSlider(Component.literal("Video height (px)"), config.videoHeight, 360, 1440)
+                    .setDefaultValue(720)
+                    .setTooltip(Component.literal("Vertical resolution of the captured video; width follows your aspect ratio."))
+                    .setSaveConsumer(v -> config.videoHeight = v)
+                    .build());
+
             return builder.build();
         };
     }

@@ -139,6 +139,12 @@ const api = {
       ? API_BASE + '/api/v1/replays/' + encodeURIComponent(r.id) + '/thumbnail.jpg'
       : null;
   },
+
+  videoUrl(r) {
+    return (!DEMO && r.hasVideo)
+      ? API_BASE + '/api/v1/replays/' + encodeURIComponent(r.id) + '/video'
+      : null;
+  },
 };
 
 /* ════════════════════ DOM helpers ════════════════════ */
@@ -329,6 +335,7 @@ function replayCard(r, opts) {
         avatar(r.uploaderUuid, r.uploaderName, 18),
         h('span', { text: r.uploaderName })),
       h('div', { class: 'rcard-meta' },
+        r.hasVideo ? chip('▶ video', 'chip-video') : null,
         chip(fmtDate(r.recordedAt)),
         chip(fmtSize(r.sizeBytes)),
         r.mcVersion ? chip(r.mcVersion) : null,
@@ -654,9 +661,22 @@ async function replayView(id, signal) {
     }
   });
 
+  const videoUrl = api.videoUrl(r);
+  const media = videoUrl
+    ? (() => {
+        const v = h('video', {
+          class: 'clip-video', controls: '', playsinline: '', preload: 'metadata',
+          src: videoUrl,
+        });
+        const poster = api.thumbUrl(r);
+        if (poster) v.setAttribute('poster', poster);
+        return v;
+      })()
+    : thumbBox(r);
+
   const page = h('div', {},
     h('div', { class: 'detail-grid' },
-      h('div', { class: 'detail-media' }, thumbBox(r)),
+      h('div', { class: 'detail-media' }, media),
       h('div', { class: 'detail-info' },
         h('h1', { class: r.title ? '' : 'untitled', text: displayTitle(r) }),
         h('div', { class: 'uploader-row' },

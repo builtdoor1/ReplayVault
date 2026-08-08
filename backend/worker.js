@@ -712,13 +712,78 @@ async function handleThumbnailUpload(request, env, replayId) {
   return new Response(null, { status: 204 });
 }
 
+// Client-recorded MP4 of the clip (screen capture). Attached like a thumbnail:
+// only after the .mcpr row exists, only by its verified uploader.
+async function handleVideoUpload(request, env, replayId) {
+  const auth = await requireAuth(request, env);
+  if (auth === null) return err(401, "missing or invalid token");
+  const row = await env.DB.prepare("SELECT player_uuid FROM replays WHERE id = ?1")
+    .bind(replayId)
+    .first();
+  if (row === null) return err(404, "replay not found");
+  if (row.player_uuid !== auth.u) return err(403, "only the uploader may attach a video");
+  const contentType = (request.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+  if (contentType !== "video/mp4") return err(400, "Content-Type must be video/mp4");
+  const size = parseContentLength(request);
+  if (size === null || size === 0) return err(400, "Content-Length header is required");
+  const maxVideo = Number(env.MAX_VIDEO_BYTES ?? 209715200);
+  if (size > maxVideo) return err(413, `video exceeds the ${maxVideo} byte limit`);
+  if (request.body === null) return err(400, "request body is required");
+  const fixed = new FixedLengthStream(size);
+  const key = `videos/${replayId}.mp4`;
+  try {
+    await Promise.all([
+      env.BUCKET.put(key, fixed.readable, { httpMetadata: { contentType: "video/mp4" } }),
+      request.body.pipeTo(fixed.writable),
+    ]);
+  } catch {
+    await safeDelete(env, key);
+    return err(400, "request body did not match Content-Length");
+  }
+  // Sanity: an MP4 starts with a box whose type at offset 4 is "ftyp".
+  const head = await env.BUCKET.get(key, { range: { offset: 4, length: 4 } });
+  const magic = head ? new Uint8Array(await head.arrayBuffer()) : null;
+  if (!magic || String.fromCharCode(...magic) !== "ftyp") {
+    await safeDelete(env, key);
+    return err(400, "file is not an MP4");
+  }
+  await env.DB.prepare("UPDATE replays SET has_video = 1 WHERE id = ?1").bind(replayId).run();
+  return new Response(null, { status: 204 });
+}
+
+// Streams the video with HTTP Range support — required for <video> seeking.
+async function handleVideoGet(request, env, replayId) {
+  const key = `videos/${replayId}.mp4`;
+  const rangeHeader = request.headers.get("Range");
+  let object;
+  try {
+    object = await env.BUCKET.get(key, rangeHeader ? { range: request.headers } : undefined);
+  } catch {
+    return err(416, "invalid range");
+  }
+  if (object === null) return err(404, "no video for this replay");
+  const headers = {
+    "Content-Type": "video/mp4",
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=31536000, immutable",
+  };
+  if (object.range) {
+    const { offset, length } = object.range;
+    headers["Content-Range"] = `bytes ${offset}-${offset + length - 1}/${object.size}`;
+    headers["Content-Length"] = String(length);
+    return new Response(object.body, { status: 206, headers });
+  }
+  headers["Content-Length"] = String(object.size);
+  return new Response(object.body, { status: 200, headers });
+}
+
 // ---------------------------------------------------------------------------
 // Handlers: public reads
 // ---------------------------------------------------------------------------
 
 const SUMMARY_COLS =
   "id, player_uuid, uploader_name, title, duration_ms, recorded_at, uploaded_at, " +
-  "size_bytes, mc_version, server_name, has_thumbnail";
+  "size_bytes, mc_version, server_name, has_thumbnail, has_video";
 
 function toSummary(r) {
   return {
@@ -733,6 +798,7 @@ function toSummary(r) {
     mcVersion: r.mc_version,
     serverName: r.server_name,
     hasThumbnail: r.has_thumbnail === 1,
+    hasVideo: r.has_video === 1,
   };
 }
 
@@ -865,6 +931,10 @@ const ROUTES = [
   ["PUT", /^\/api\/v1\/replays$/, (rq, env) => handleUpload(rq, env)],
   ["PUT", new RegExp(`^/api/v1/replays/${REPLAY_ID_PATH}/thumbnail$`),
     (rq, env, m) => handleThumbnailUpload(rq, env, m[1])],
+  ["PUT", new RegExp(`^/api/v1/replays/${REPLAY_ID_PATH}/video$`),
+    (rq, env, m) => handleVideoUpload(rq, env, m[1])],
+  ["GET", new RegExp(`^/api/v1/replays/${REPLAY_ID_PATH}/video$`),
+    (rq, env, m) => handleVideoGet(rq, env, m[1])],
   ["GET", /^\/api\/v1\/players$/, (rq, env, m, url) => handlePlayerSearch(rq, env, url)],
   ["GET", new RegExp(`^/api/v1/players/${UUID_PATH}$`),
     (rq, env, m) => handlePlayerDetail(rq, env, m[1].toLowerCase())],

@@ -26,6 +26,7 @@ public final class RecordController {
     private RecorderBackend backend;
     private boolean backendFailed;
     private boolean warnedMissingReplayMod;
+    private boolean warnedNoFfmpeg;
     private boolean settingsApplied;
 
     private boolean captureWasActive;
@@ -77,6 +78,7 @@ public final class RecordController {
             long estimate = Math.max(0, lastKnownDuration - segmentStartDuration);
             segmentDurationsMs.add(estimate);
             recording = false;
+            replayvault.video.CaptureManager.stop(estimate, UploadManager.get()::runInBackground);
         }
         if (!segmentDurationsMs.isEmpty()) {
             UploadManager.get().expectSession(sessionStartWallMs, now, new ArrayList<>(segmentDurationsMs));
@@ -111,7 +113,14 @@ public final class RecordController {
                 lastKnownDuration = segmentStartDuration;
                 b.markSegmentStart();
                 recording = true;
-                chat(Component.literal("[ReplayVault] Recording. This clip will be uploaded to your PUBLIC profile when you leave the server. Press the record key again to stop.")
+                boolean video = replayvault.video.CaptureManager.start(System.currentTimeMillis());
+                if (!video && RvConfig.get().captureVideo && !warnedNoFfmpeg) {
+                    warnedNoFfmpeg = true;
+                    chat(Component.literal("[ReplayVault] No video for this clip: ffmpeg is not installed. Run /rvault ffmpeg to set it up (the .mcpr still uploads).")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
+                chat(Component.literal("[ReplayVault] Recording" + (video ? " (with video)" : "")
+                        + ". This clip will be uploaded to your PUBLIC profile when you leave the server. Press the record key again to stop.")
                         .withStyle(ChatFormatting.GOLD));
             } else {
                 long elapsed = b.currentDuration() - segmentStartDuration;
@@ -125,6 +134,7 @@ public final class RecordController {
                 long duration = Math.max(0, end - segmentStartDuration);
                 segmentDurationsMs.add(duration);
                 recording = false;
+                replayvault.video.CaptureManager.stop(duration, UploadManager.get()::runInBackground);
                 chat(Component.literal("[ReplayVault] Clip saved (" + format(duration)
                         + "). It uploads when you leave the server.").withStyle(ChatFormatting.GREEN));
             }

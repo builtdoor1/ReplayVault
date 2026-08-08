@@ -18,7 +18,9 @@ public final class ReplayVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         RvConfig.get();
+        replayvault.video.Ffmpeg.baseDir = RvConfig.dir();
         controller = new RecordController();
+        registerCommands();
 
         recordKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.replayvault.record", GLFW.GLFW_KEY_F8, KeyMapping.Category.MISC));
@@ -36,6 +38,35 @@ public final class ReplayVaultClient implements ClientModInitializer {
             }
             controller.tick();
         });
+    }
+
+    private static void registerCommands() {
+        net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+                dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal("rvault")
+                        .then(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal("ffmpeg")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendFeedback(net.minecraft.network.chat.Component
+                                            .literal("[ReplayVault] Downloading ffmpeg (~90 MB, one time, from gyan.dev)…"));
+                                    UploadManager.get().runInBackground(() -> {
+                                        try {
+                                            replayvault.video.Ffmpeg.download(status ->
+                                                    net.minecraft.client.Minecraft.getInstance().execute(() -> {
+                                                        if (net.minecraft.client.Minecraft.getInstance().player != null) {
+                                                            net.minecraft.client.Minecraft.getInstance().player.displayClientMessage(
+                                                                    net.minecraft.network.chat.Component.literal("[ReplayVault] " + status), false);
+                                                        }
+                                                    }));
+                                        } catch (Exception e) {
+                                            net.minecraft.client.Minecraft.getInstance().execute(() -> {
+                                                if (net.minecraft.client.Minecraft.getInstance().player != null) {
+                                                    net.minecraft.client.Minecraft.getInstance().player.displayClientMessage(
+                                                            net.minecraft.network.chat.Component.literal("[ReplayVault] ffmpeg download failed: " + e.getMessage()), false);
+                                                }
+                                            });
+                                        }
+                                    });
+                                    return 1;
+                                }))));
     }
 
     public static RecordController controller() {

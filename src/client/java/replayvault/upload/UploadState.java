@@ -42,6 +42,8 @@ public final class UploadState {
         public String replayId;
         public long nextAttemptMs;
         public String title;
+        /** Path of the clip's screen-capture mp4 (uploaded after the .mcpr gets its id). */
+        public String videoFile;
     }
 
     public List<PendingSession> pendingSessions = new ArrayList<>();

@@ -599,3 +599,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .rvv-bar-fill { height: 100%; width: 0; background: #ff4655; border-radius: 4px; pointer-events: none; }
 .rvv-time { color: #8b93a1; font-family: ui-monospace, monospace; font-size: 0.75rem; white-space: nowrap; }
 @media (max-width: 480px) { .rvv-controls { flex-wrap: wrap; } }
+
+/* clip video player */
+.clip-video { display: block; width: 100%; border-radius: 4px; background: #000; max-height: 70vh; }
+.chip-video { color: #ff4655; border-color: rgba(255,70,85,0.4); }

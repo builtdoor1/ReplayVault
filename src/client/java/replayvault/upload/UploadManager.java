@@ -84,6 +84,11 @@ public final class UploadManager {
         this.backend = backend;
     }
 
+    /** Runs work on the upload worker thread (used for video finalization). */
+    public void runInBackground(Runnable r) {
+        worker.execute(r);
+    }
+
     /**
      * Called by the RecordController when a session with recorded clips ends. Runs on the client
      * thread, so the disk write is handed to the worker.
@@ -154,6 +159,7 @@ public final class UploadManager {
 
         long now = System.currentTimeMillis();
         UploadState.UploadJob job = null;
+        boolean video = false;
         synchronized (state) {
             for (UploadState.UploadJob j : state.queue) {
                 if ("PENDING".equals(j.state) && now >= j.nextAttemptMs) {
@@ -161,10 +167,19 @@ public final class UploadManager {
                     job = j;
                     break;
                 }
+                if ("VIDEO_PENDING".equals(j.state) && now >= j.nextAttemptMs) {
+                    job = j;
+                    video = true;
+                    break;
+                }
             }
         }
         if (job == null) return;
-        process(job, state, cfg);
+        if (video) {
+            processVideo(job, state, cfg);
+        } else {
+            process(job, state, cfg);
+        }
     }
 
     private void process(UploadState.UploadJob job, UploadState state, RvConfig cfg) {
@@ -205,7 +220,18 @@ public final class UploadManager {
                         if (o != null && o.has("id")) id = o.get("id").getAsString();
                     } catch (Exception ignored) {
                     }
-                    finish(job, state, "DONE", null, id);
+                    if (id != null && job.videoFile != null && Files.isRegularFile(Path.of(job.videoFile))) {
+                        synchronized (state) {
+                            job.state = "VIDEO_PENDING";
+                            job.replayId = id;
+                            job.attempts = 0;
+                            job.nextAttemptMs = 0;
+                        }
+                        state.save();
+                        setResult("replay uploaded — sending video");
+                    } else {
+                        finish(job, state, "DONE", null, id);
+                    }
                 } else if (code == 409) {
                     finish(job, state, "DUPLICATE", null, null);
                 } else if (code == 401 && !retried401) {
@@ -236,6 +262,93 @@ public final class UploadManager {
                 currentFileName = null;
             }
             return;
+        }
+    }
+
+    /** Uploads the clip's screen-capture mp4 (+ a thumbnail from its first frame). */
+    private void processVideo(UploadState.UploadJob job, UploadState state, RvConfig cfg) {
+        Path video = Path.of(job.videoFile);
+        String name = video.getFileName().toString();
+        if (!Files.isRegularFile(video)) {
+            finish(job, state, "DONE", null, job.replayId);
+            return;
+        }
+        try {
+            String token = authClient().getToken(cfg.apiBaseUrl);
+            currentFileName = name;
+            bytesSent.set(0);
+            totalBytes = Files.size(video);
+            HttpRequest request = HttpRequest.newBuilder(URI.create(cfg.apiBaseUrl + "/api/v1/replays/" + job.replayId + "/video"))
+                    .timeout(Duration.ofMinutes(30))
+                    .header("Authorization", "Bearer " + token)
+                    .header("Content-Type", "video/mp4")
+                    .PUT(ProgressBodyPublisher.of(video, bytesSent::addAndGet))
+                    .build();
+            HttpResponse<String> response = httpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            int code = response.statusCode();
+            if (code == 204) {
+                uploadThumbnail(job, video, token, cfg);
+                finish(job, state, "DONE", null, job.replayId);
+            } else if (code == 401) {
+                authClient().invalidate();
+                retryVideoLater(job, state, "auth expired");
+            } else if (code == 400 || code == 403 || code == 404 || code == 413) {
+                // Permanent for the video only — the replay itself is already public.
+                chat(Component.literal("[ReplayVault] Video for " + name + " was rejected (" + code + ") — the replay is up without it.")
+                        .withStyle(ChatFormatting.YELLOW));
+                finish(job, state, "DONE", null, job.replayId);
+            } else {
+                retryVideoLater(job, state, "HTTP " + code);
+            }
+        } catch (Exception e) {
+            retryVideoLater(job, state, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        } finally {
+            currentFileName = null;
+        }
+    }
+
+    private void retryVideoLater(UploadState.UploadJob job, UploadState state, String error) {
+        boolean permanent;
+        synchronized (state) {
+            job.attempts++;
+            job.lastError = error;
+            permanent = job.attempts >= MAX_AUTO_ATTEMPTS;
+            if (!permanent) {
+                job.state = "VIDEO_PENDING";
+                long backoff = Math.min(30_000L << (job.attempts - 1), 10 * 60 * 1000L);
+                job.nextAttemptMs = System.currentTimeMillis() + backoff;
+            }
+        }
+        if (permanent) {
+            chat(Component.literal("[ReplayVault] Video upload gave up after " + MAX_AUTO_ATTEMPTS
+                    + " tries (" + error + ") — the replay is public without it.").withStyle(ChatFormatting.YELLOW));
+            finish(job, state, "DONE", null, job.replayId);
+        } else {
+            state.save();
+            setResult("video upload failed — retrying");
+        }
+    }
+
+    private void uploadThumbnail(UploadState.UploadJob job, Path video, String token, RvConfig cfg) {
+        try {
+            String ffmpeg = replayvault.video.Ffmpeg.locate();
+            if (ffmpeg == null) return;
+            Path jpg = video.resolveSibling(video.getFileName() + ".thumb.jpg");
+            if (!replayvault.video.Ffmpeg.extractThumbnail(ffmpeg, video, jpg)) return;
+            if (Files.size(jpg) > 500_000) {
+                Files.deleteIfExists(jpg);
+                return;
+            }
+            HttpRequest request = HttpRequest.newBuilder(URI.create(cfg.apiBaseUrl + "/api/v1/replays/" + job.replayId + "/thumbnail"))
+                    .timeout(Duration.ofSeconds(30))
+                    .header("Authorization", "Bearer " + token)
+                    .header("Content-Type", "image/jpeg")
+                    .PUT(HttpRequest.BodyPublishers.ofFile(jpg))
+                    .build();
+            httpClient().send(request, HttpResponse.BodyHandlers.discarding());
+            Files.deleteIfExists(jpg);
+        } catch (Exception e) {
+            LOG.debug("[ReplayVault] thumbnail upload skipped", e);
         }
     }
 
@@ -357,7 +470,8 @@ public final class UploadManager {
         UploadState state = UploadState.get();
         int queued;
         synchronized (state) {
-            queued = (int) state.queue.stream().filter(j -> "PENDING".equals(j.state)).count();
+            queued = (int) state.queue.stream()
+                    .filter(j -> "PENDING".equals(j.state) || "VIDEO_PENDING".equals(j.state)).count();
         }
         String result = System.currentTimeMillis() < lastResultUntilMs ? lastResult : null;
         return new HudInfo(currentFileName, bytesSent.get(), totalBytes, queued, pausedNoEndpoint, result);

@@ -128,6 +128,7 @@ final class ReplayScanner {
                 job.durationMs = meta.durationMs();
                 String name = file.getFileName().toString();
                 job.title = name.endsWith(".mcpr") ? name.substring(0, name.length() - 5) : name;
+                job.videoFile = findClipVideo(meta);
                 state.queue.add(job);
                 state.seenKeys.add(key);
                 LOG.info("[ReplayVault] queued {} ({} ms) for upload", file.getFileName(), meta.durationMs());
@@ -135,6 +136,42 @@ final class ReplayScanner {
             }
         }
         return false;
+    }
+
+    /**
+     * Pairs a finished .mcpr with the clip video recorded for the same segment. MarkerProcessor
+     * adjusts each output's metaData date to the segment start, and the video sidecar records
+     * the wall-clock the record key was pressed — the two agree within seconds.
+     */
+    private String findClipVideo(McprMeta meta) {
+        try {
+            Path videos = replayvault.config.RvConfig.dir().resolve("videos");
+            if (!Files.isDirectory(videos)) return null;
+            try (Stream<Path> list = Files.list(videos)) {
+                for (Path sidecar : list.filter(p -> p.getFileName().toString().endsWith(".mp4.json")).toList()) {
+                    try {
+                        com.google.gson.JsonObject o = new com.google.gson.Gson().fromJson(
+                                Files.readString(sidecar, java.nio.charset.StandardCharsets.UTF_8),
+                                com.google.gson.JsonObject.class);
+                        long start = o.get("clipStartWallMs").getAsLong();
+                        long dur = o.get("durationMs").getAsLong();
+                        boolean timeMatch = Math.abs(start - meta.date()) <= 8000;
+                        boolean durMatch = Math.abs(dur - meta.durationMs()) <= 5000;
+                        if (timeMatch && durMatch) {
+                            Path mp4 = videos.resolve(sidecar.getFileName().toString().replace(".mp4.json", ".mp4"));
+                            if (Files.isRegularFile(mp4)) {
+                                Files.deleteIfExists(sidecar);
+                                return mp4.toString();
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        } catch (Exception e) {
+            LOG.debug("[ReplayVault] video pairing failed", e);
+        }
+        return null;
     }
 
     private boolean expireOld(UploadState state) {
