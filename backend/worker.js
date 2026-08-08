@@ -446,29 +446,136 @@ async function handleVerify(request, env) {
   if (row.expires_at < Date.now()) return err(401, "serverId expired");
   if (row.uuid !== uuid) return err(401, "serverId was not issued for this uuid");
 
-  let res;
+  // Offline cryptographic verification. Mojang's WAF blocks ALL its API hosts from
+  // Cloudflare Workers egress (verified 2026-08-08: 403 block page on sessionserver,
+  // api.mojang.com, and api.minecraftservices.com), so hasJoined is unusable here.
+  // Instead the client proves account ownership with its Mojang-issued player
+  // certificate: Mojang signs (uuid | expiry | pubkey) with the well-known
+  // playerCertificateKeys, and the client signs our nonce with the certificate's
+  // private key. The canonical username comes from the player's Mojang-signed
+  // textures property (profilePropertyKeys). No network calls needed.
+  const result = await verifyIdentityProof(body, uuid, env);
+  if (!result.ok) return err(401, result.error);
+  const token = await mintToken(env, uuid, result.username);
+  return json(200, { token, expiresInSeconds: TOKEN_TTL_SEC, username: result.username });
+}
+
+// Mojang services public keys (https://api.minecraftservices.com/publickeys,
+// fetched 2026-08-08). They rotate rarely; override via env.MOJANG_KEYS_JSON
+// (same JSON shape as the endpoint) without a code change if they ever do.
+const MOJANG_KEYS = {
+  playerCertificateKeys: [
+    "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAylB4B6m5lz7jwrcFz6Fd/fnfUhcvlxsTSn5kIK/2aGG1C3kMy4VjhwlxF6BFUSnfxhNswPjh3ZitkBxEAFY25uzkJFRwHwVA9mdwjashXILtR6OqdLXXFVyUPIURLOSWqGNBtb08EN5fMnG8iFLgEJIBMxs9BvF3s3/FhuHyPKiVTZmXY0WY4ZyYqvoKR+XjaTRPPvBsDa4WI2u1zxXMeHlodT3lnCzVvyOYBLXL6CJgByuOxccJ8hnXfF9yY4F0aeL080Jz/3+EBNG8RO4ByhtBf4Ny8NQ6stWsjfeUIvH7bU/4zCYcYOq4WrInXHqS8qruDmIl7P5XXGcabuzQstPf/h2CRAUpP/PlHXcMlvewjmGU6MfDK+lifScNYwjPxRo4nKTGFZf/0aqHCh/EAsQyLKrOIYRE0lDG3bzBh8ogIMLAugsAfBb6M3mqCqKaTMAf/VAjh5FFJnjS+7bE+bZEV0qwax1CEoPPJL1fIQjOS8zj086gjpGRCtSy9+bTPTfTR/SJ+VUB5G2IeCItkNHpJX2ygojFZ9n5Fnj7R9ZnOM+L8nyIjPu3aePvtcrXlyLhH/hvOfIOjPxOlqW+O5QwSFP4OEcyLAUgDdUgyW36Z5mB285uKW/ighzZsOTevVUG2QwDItObIV6i8RCxFbN2oDHyPaO5j1tTaBNyVt8CAwEAAQ==",
+    "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAt4t9NPuu7cktclnaH7eZj0omkLcJHeLz5MKsyJEntHZ0INtuBjSSul3Pp3pBeJN8k3ADdcdBLUN90bcAi7WsQqTx3Ft363q3W7TbM8j2iTEdp/0uVspoRt/DP1tkaWFs/w2WwUv9jbVoBUzfUc4pSTIxRwdjmqjZQfvjwKNDbOx3IhP2H0WXodbISejPi1wBZqNW4m1rnZAXp/EpUguxA8mobCa4vUCBkyFDyXdl69/wUSJHyCPmgcMJ364OlAhIqtwVPShBZObvrK/f0BYk6ShJD3N7TFDatSYsIIdcTKRknaIm91s+EsMrdB9U4Yw+ZJ/pyCB4S3vk8zfDCnb0DWIxYH3/EMzaxl77djmTmMzi/JDITup5z3jfWtRZmrAhU2/+W5IO5hEpo3/bCS9PXIY5xb41Lmp2ZO8dXKtyD66Chchy0W129n8vPl2GIruOdrxsjZAHnneyAb9jm0uaGaphwnEnuecX/qgHY6ZMtayvLLsPst8PO6R1vufMy8WqjK+j7LnC1krL7CPDg0NEhyQTmw5l+NCNjSlvB1juM9V4PARg0bYCOkGXm7ydRCjSSH8CJXZpwnd5cBB5WKAX3KPzutRgMi/LFwNSMZzFuUyXaYOZPpD259yqph1LmGqegEdDriACVU+dVEONFMm8eIuBofe7ljmsAFKW9BINwK0CAwEAAQ==",
+  ],
+  profilePropertyKeys: [
+    "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAylB4B6m5lz7jwrcFz6Fd/fnfUhcvlxsTSn5kIK/2aGG1C3kMy4VjhwlxF6BFUSnfxhNswPjh3ZitkBxEAFY25uzkJFRwHwVA9mdwjashXILtR6OqdLXXFVyUPIURLOSWqGNBtb08EN5fMnG8iFLgEJIBMxs9BvF3s3/FhuHyPKiVTZmXY0WY4ZyYqvoKR+XjaTRPPvBsDa4WI2u1zxXMeHlodT3lnCzVvyOYBLXL6CJgByuOxccJ8hnXfF9yY4F0aeL080Jz/3+EBNG8RO4ByhtBf4Ny8NQ6stWsjfeUIvH7bU/4zCYcYOq4WrInXHqS8qruDmIl7P5XXGcabuzQstPf/h2CRAUpP/PlHXcMlvewjmGU6MfDK+lifScNYwjPxRo4nKTGFZf/0aqHCh/EAsQyLKrOIYRE0lDG3bzBh8ogIMLAugsAfBb6M3mqCqKaTMAf/VAjh5FFJnjS+7bE+bZEV0qwax1CEoPPJL1fIQjOS8zj086gjpGRCtSy9+bTPTfTR/SJ+VUB5G2IeCItkNHpJX2ygojFZ9n5Fnj7R9ZnOM+L8nyIjPu3aePvtcrXlyLhH/hvOfIOjPxOlqW+O5QwSFP4OEcyLAUgDdUgyW36Z5mB285uKW/ighzZsOTevVUG2QwDItObIV6i8RCxFbN2oDHyPaO5j1tTaBNyVt8CAwEAAQ==",
+    "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAra4Y2wu3rWEW7cDTDRRd4IvUD140Y12SaG3k4V3UwT/pDnnX5itOcYiZA0qf4VCpJDp2PifOL+Pr/ph/G9/6ZoIxkBeGENo+S7i9BqizJy9cmZocpyx+RkZaw9+frCGNLuYLrxziNWiXFACJSg2mHACR7+6NkGN8d/16/3PxMnvGSyLT7JKGUgqj1Q3oW7k+NLXR9sw6oRELOcnUvZVa2bcglv8vlcyPqqnBhydLfHI85Z5WnIYZviZ3Bb4dv5Fme726BGOtEY7kz40RfiwjT3xYKYKPJUS3/crPX6eugmWyrWdddKaePrW88bp17Z5NIStlJ5KJJk4coha8O+P7onDqmbHwLqPTeR51njkgZ+DJWT6fz8ku9OWQn6I/FxqN14iYIghDJijmKvEwsI7FJ5X2ttPXEvBYLmpj2j0lQQcUIqH7hkiZ+mCW0GYawJgbAeNAraM9sP+76MyAGITtAsXv1IQmah+7OeDJOToG2Kb1Dl0Va+HiP9MPpcnO7kbn6dqAyhNvRNmHnsUOiEcLhW9Rk7xz87IBV/cGKbUDgxu8cYY0P512DWt5+Jmr8W10FDFdLmkJt1taWxNxApM2CiFPCimk02koyLZDW9nqpWNw6qS/TOYPdz438qEuamtYUJ+u6WhBjK8xAJEAt5k3gDKX+nlTiG3N6se09D62fS8CAwEAAQ==",
+  ],
+};
+
+function mojangKeys(env) {
+  if (env?.MOJANG_KEYS_JSON) {
+    try {
+      const parsed = JSON.parse(env.MOJANG_KEYS_JSON);
+      return {
+        playerCertificateKeys: (parsed.playerCertificateKeys ?? []).map((k) => k.publicKey ?? k),
+        profilePropertyKeys: (parsed.profilePropertyKeys ?? []).map((k) => k.publicKey ?? k),
+      };
+    } catch {
+      // fall through to the baked-in keys
+    }
+  }
+  return MOJANG_KEYS;
+}
+
+async function rsaVerify(spkiBytes, hash, sigBytes, dataBytes) {
+  let key;
   try {
-    res = await fetch(
-      "https://sessionserver.mojang.com/session/minecraft/hasJoined" +
-        `?username=${encodeURIComponent(row.username)}&serverId=${body.serverId}`,
-    );
+    key = await crypto.subtle.importKey("spki", spkiBytes, { name: "RSASSA-PKCS1-v1_5", hash }, false, ["verify"]);
   } catch {
-    return err(502, "Mojang session server unreachable, try again");
+    return false;
   }
-  // hasJoined: 200 + JSON profile on success, 204/empty body on failure.
-  if (res.status !== 200) return err(401, "session verification failed");
-  let profile;
+  return crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, sigBytes, dataBytes);
+}
+
+async function rsaVerifyAny(spkiB64List, hash, sigBytes, dataBytes) {
+  for (const b64 of spkiB64List) {
+    const spki = b64urlDecode(b64);
+    if (spki !== null && (await rsaVerify(spki, hash, sigBytes, dataBytes))) return true;
+  }
+  return false;
+}
+
+/**
+ * Verifies the client's identity proof entirely offline. Exported for tests
+ * (pass `keysOverride` to use synthetic keys instead of Mojang's).
+ *
+ * The certificate's signed payload layout is byte-for-byte what Minecraft's own
+ * ProfilePublicKey.Data.signedPayload builds (verified against decompiled 1.21.11):
+ * [uuid msb int64 BE][uuid lsb int64 BE][expiresAt epoch-ms int64 BE][X.509 DER pubkey],
+ * signed by Mojang with SHA1withRSA. The textures property is SHA1withRSA over the
+ * raw base64 string. The nonce is signed by the player with SHA256withRSA — the
+ * same algorithm Minecraft itself uses for player-key signatures.
+ */
+async function verifyIdentityProof(body, uuid, env, keysOverride = null) {
+  const keys = keysOverride ?? mojangKeys(env);
+  const fields = {
+    certPublicKey: 3000,
+    certSignature: 3000,
+    nonceSignature: 3000,
+    skinPropertyValue: 16384,
+    skinPropertySignature: 3000,
+  };
+  for (const [name, max] of Object.entries(fields)) {
+    if (typeof body[name] !== "string" || body[name].length === 0 || body[name].length > max) {
+      return { ok: false, error: `${name} missing or invalid` };
+    }
+  }
+  if (!Number.isFinite(body.certExpiresAtMs)) return { ok: false, error: "certExpiresAtMs missing" };
+  if (body.certExpiresAtMs <= Date.now()) return { ok: false, error: "player certificate has expired — restart the game to refresh it" };
+
+  const der = b64urlDecode(body.certPublicKey);
+  const certSig = b64urlDecode(body.certSignature);
+  const nonceSig = b64urlDecode(body.nonceSignature);
+  const propSig = b64urlDecode(body.skinPropertySignature);
+  if (der === null || certSig === null || nonceSig === null || propSig === null) {
+    return { ok: false, error: "malformed base64 in identity proof" };
+  }
+
+  // 1. Mojang vouches for (uuid, expiry, public key).
+  const undashed = uuid.replaceAll("-", "");
+  const payload = new Uint8Array(24 + der.length);
+  const dv = new DataView(payload.buffer);
+  for (let i = 0; i < 16; i++) payload[i] = parseInt(undashed.slice(i * 2, i * 2 + 2), 16);
+  dv.setBigUint64(16, BigInt(Math.floor(body.certExpiresAtMs)));
+  payload.set(der, 24);
+  if (!(await rsaVerifyAny(keys.playerCertificateKeys, "SHA-1", certSig, payload))) {
+    return { ok: false, error: "player certificate is not signed by Mojang for this uuid" };
+  }
+
+  // 2. The client holds the certificate's private key (fresh nonce, no replay).
+  if (!(await rsaVerify(der, "SHA-256", nonceSig, utf8(body.serverId)))) {
+    return { ok: false, error: "nonce signature does not match the certified key" };
+  }
+
+  // 3. Mojang vouches for the canonical profile name (signed textures property).
+  if (!(await rsaVerifyAny(keys.profilePropertyKeys, "SHA-1", propSig, utf8(body.skinPropertyValue)))) {
+    return { ok: false, error: "profile property is not signed by Mojang" };
+  }
+  let textures;
   try {
-    profile = await res.json();
+    textures = JSON.parse(new TextDecoder().decode(b64urlDecode(body.skinPropertyValue)));
   } catch {
-    return err(401, "session verification failed");
+    return { ok: false, error: "profile property is not valid JSON" };
   }
-  if (typeof profile?.id !== "string" || profile.id.toLowerCase() !== uuid.replaceAll("-", "")) {
-    return err(401, "session profile does not match the claimed uuid");
+  if (typeof textures?.profileId !== "string" || textures.profileId.toLowerCase() !== undashed) {
+    return { ok: false, error: "profile property belongs to a different uuid" };
   }
-  const username = typeof profile.name === "string" ? profile.name : row.username;
-  const token = await mintToken(env, uuid, username);
-  return json(200, { token, expiresInSeconds: TOKEN_TTL_SEC, username });
+  if (typeof textures.profileName !== "string" || !/^[A-Za-z0-9_]{1,16}$/.test(textures.profileName)) {
+    return { ok: false, error: "profile property has no valid profile name" };
+  }
+  return { ok: true, username: textures.profileName };
 }
 
 // ---------------------------------------------------------------------------
@@ -808,6 +915,7 @@ export default {
 
 export {
   ValidationError,
+  verifyIdentityProof,
   findEocd,
   parseCentralDirectory,
   localEntryDataOffset,
