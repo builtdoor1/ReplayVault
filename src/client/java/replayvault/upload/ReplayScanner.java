@@ -1,0 +1,146 @@
+package replayvault.upload;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import replayvault.compat.RecorderBackend;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.stream.Stream;
+
+/**
+ * Watches the Replay Mod's output folder for the .mcpr files produced from sessions where the
+ * player pressed record. The Replay Mod exposes no API for "where did my recording end up"
+ * (the path is private and the user may rename the file in the save dialog), so files are
+ * matched by the metaData.json recording date landing inside the session window and the clip
+ * duration matching an expected segment length.
+ */
+final class ReplayScanner {
+    private static final Logger LOG = LoggerFactory.getLogger("replayvault");
+
+    private static final long SESSION_WINDOW_SLACK_MS = 2 * 60 * 1000;
+    // MarkerProcessor cuts exactly at the timestamps we marked (split adds +1 ms), so genuine
+    // clips match within ~1 s. A tight tolerance keeps segments the user recorded with the
+    // Replay Mod's own local-only GUI buttons from matching (and being uploaded) by accident.
+    private static final long DURATION_TOLERANCE_MS = 2 * 1000;
+    private static final long SESSION_EXPIRY_MS = 24 * 60 * 60 * 1000;
+
+    /** Files already inspected this launch (path + size + mtime), to avoid rereading zips. */
+    private final java.util.Set<String> inspected = new java.util.HashSet<>();
+
+    /** Scans once; returns true if the state changed (new jobs enqueued or sessions expired). */
+    boolean scan(RecorderBackend backend, UploadState state) {
+        List<UploadState.PendingSession> sessions;
+        synchronized (state) {
+            if (state.pendingSessions.isEmpty()) return false;
+            sessions = new ArrayList<>(state.pendingSessions);
+        }
+
+        boolean changed = expireOld(state);
+        Path folder;
+        try {
+            folder = backend.replayFolder();
+        } catch (Throwable t) {
+            return changed;
+        }
+        if (folder == null || !Files.isDirectory(folder)) return changed;
+
+        long oldestStart = sessions.stream().mapToLong(s -> s.startMs).min().orElse(Long.MAX_VALUE);
+        List<Path> candidates = new ArrayList<>();
+        try (Stream<Path> list = Files.list(folder)) {
+            list.filter(p -> p.getFileName().toString().endsWith(".mcpr"))
+                    .filter(p -> {
+                        try {
+                            return Files.getLastModifiedTime(p).toMillis() >= oldestStart - SESSION_WINDOW_SLACK_MS;
+                        } catch (IOException e) {
+                            return false;
+                        }
+                    })
+                    .forEach(candidates::add);
+        } catch (IOException e) {
+            LOG.debug("[ReplayVault] cannot list replay folder", e);
+            return changed;
+        }
+
+        for (Path file : candidates) {
+            changed |= tryMatch(file, state);
+        }
+        if (changed) state.save();
+        return changed;
+    }
+
+    private boolean tryMatch(Path file, UploadState state) {
+        long size;
+        long mtime;
+        try {
+            size = Files.size(file);
+            mtime = Files.getLastModifiedTime(file).toMillis();
+        } catch (IOException e) {
+            return false;
+        }
+        String inspectKey = file + "|" + size + "|" + mtime;
+        if (!inspected.add(inspectKey)) return false;
+
+        McprMeta meta = McprMeta.read(file);
+        if (meta == null || meta.durationMs() <= 0) return false;
+
+        String key = UploadState.key(meta.date(), meta.durationMs(), size);
+        synchronized (state) {
+            if (state.seenKeys.contains(key)) return false;
+            for (UploadState.UploadJob job : state.queue) {
+                if (file.toString().equals(job.file) && job.sizeBytes == size) return false;
+            }
+
+            Iterator<UploadState.PendingSession> it = state.pendingSessions.iterator();
+            while (it.hasNext()) {
+                UploadState.PendingSession session = it.next();
+                boolean inWindow = meta.date() >= session.startMs - SESSION_WINDOW_SLACK_MS
+                        && meta.date() <= session.endMs + SESSION_WINDOW_SLACK_MS;
+                if (!inWindow) continue;
+
+                Long matched = null;
+                long bestDelta = Long.MAX_VALUE;
+                for (Long expected : session.segmentDurationsMs) {
+                    long delta = Math.abs(expected - meta.durationMs());
+                    if (delta <= DURATION_TOLERANCE_MS && delta < bestDelta) {
+                        matched = expected;
+                        bestDelta = delta;
+                    }
+                }
+                if (matched == null) {
+                    LOG.info("[ReplayVault] {} is inside the session window but matches no recorded clip length — leaving it local", file.getFileName());
+                    continue;
+                }
+
+                session.segmentDurationsMs.remove(matched);
+                if (session.segmentDurationsMs.isEmpty()) {
+                    it.remove();
+                }
+
+                UploadState.UploadJob job = new UploadState.UploadJob();
+                job.file = file.toString();
+                job.enqueuedMs = System.currentTimeMillis();
+                job.sizeBytes = size;
+                job.durationMs = meta.durationMs();
+                String name = file.getFileName().toString();
+                job.title = name.endsWith(".mcpr") ? name.substring(0, name.length() - 5) : name;
+                state.queue.add(job);
+                state.seenKeys.add(key);
+                LOG.info("[ReplayVault] queued {} ({} ms) for upload", file.getFileName(), meta.durationMs());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean expireOld(UploadState state) {
+        long cutoff = System.currentTimeMillis() - SESSION_EXPIRY_MS;
+        synchronized (state) {
+            return state.pendingSessions.removeIf(s -> s.endMs < cutoff);
+        }
+    }
+}

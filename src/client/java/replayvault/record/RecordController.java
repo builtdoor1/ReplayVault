@@ -1,0 +1,214 @@
+package replayvault.record;
+
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import replayvault.compat.RecorderBackend;
+import replayvault.compat.ReplayModBridge;
+import replayvault.config.RvConfig;
+import replayvault.upload.UploadManager;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Tracks the capture session (one per server/world connection, mirroring the Replay Mod's packet
+ * listener lifetime) and the clips the player explicitly records inside it. Clips are delimited
+ * with the Replay Mod's own cut/split markers; the resulting .mcpr files appear after disconnect
+ * and are picked up by {@link replayvault.upload.ReplayScanner}.
+ */
+public final class RecordController {
+    private static final Logger LOG = LoggerFactory.getLogger("replayvault");
+
+    private RecorderBackend backend;
+    private boolean backendFailed;
+    private boolean warnedMissingReplayMod;
+    private boolean settingsApplied;
+
+    private boolean captureWasActive;
+    private long sessionStartWallMs;
+    private final List<Long> segmentDurationsMs = new ArrayList<>();
+
+    private boolean recording;
+    private long segmentStartDuration;
+    private long lastKnownDuration;
+    private long hintUntilMs;
+
+    public void tick() {
+        RecorderBackend b = backend();
+        boolean active = false;
+        try {
+            active = b != null && b.isCaptureActive();
+            if (active && recording) {
+                lastKnownDuration = b.currentDuration();
+            }
+        } catch (Throwable t) {
+            disableBackend(t);
+            return;
+        }
+
+        if (active && !captureWasActive) {
+            onSessionStart();
+        } else if (!active && captureWasActive) {
+            onSessionEnd();
+        }
+        captureWasActive = active;
+    }
+
+    private void onSessionStart() {
+        sessionStartWallMs = System.currentTimeMillis();
+        segmentDurationsMs.clear();
+        recording = false;
+        segmentStartDuration = 0;
+        lastKnownDuration = 0;
+        if (RvConfig.get().showHints) {
+            hintUntilMs = System.currentTimeMillis() + 8000;
+        }
+    }
+
+    private void onSessionEnd() {
+        long now = System.currentTimeMillis();
+        if (recording) {
+            // Disconnected mid-clip: the Replay Mod writes everything up to the disconnect,
+            // so the clip runs from our start marker to the end of the capture.
+            long estimate = Math.max(0, lastKnownDuration - segmentStartDuration);
+            segmentDurationsMs.add(estimate);
+            recording = false;
+        }
+        if (!segmentDurationsMs.isEmpty()) {
+            UploadManager.get().expectSession(sessionStartWallMs, now, new ArrayList<>(segmentDurationsMs));
+            int n = segmentDurationsMs.size();
+            chat(Component.literal("[ReplayVault] " + n + (n == 1 ? " clip" : " clips")
+                    + " saved by the Replay Mod — uploading now.").withStyle(ChatFormatting.AQUA));
+            segmentDurationsMs.clear();
+        }
+    }
+
+    /** Bound to the record key; toggles clip recording. */
+    public void toggle() {
+        RecorderBackend b = backend();
+        if (b == null) {
+            if (!FabricLoader.getInstance().isModLoaded("replaymod")) {
+                chat(Component.literal("[ReplayVault] The Replay Mod is not installed — get it from replaymod.com")
+                        .withStyle(ChatFormatting.RED));
+            } else {
+                chat(Component.literal("[ReplayVault] Replay Mod integration failed — check the log.")
+                        .withStyle(ChatFormatting.RED));
+            }
+            return;
+        }
+        try {
+            if (!b.isCaptureActive()) {
+                chat(Component.literal("[ReplayVault] The Replay Mod isn't capturing this session — join a world/server with recording enabled.")
+                        .withStyle(ChatFormatting.RED));
+                return;
+            }
+            if (!recording) {
+                segmentStartDuration = b.currentDuration();
+                lastKnownDuration = segmentStartDuration;
+                b.markSegmentStart();
+                recording = true;
+                chat(Component.literal("[ReplayVault] Recording. This clip will be uploaded to your PUBLIC profile when you leave the server. Press the record key again to stop.")
+                        .withStyle(ChatFormatting.GOLD));
+            } else {
+                long elapsed = b.currentDuration() - segmentStartDuration;
+                int minMs = RvConfig.get().minSegmentSeconds * 1000;
+                if (elapsed < minMs) {
+                    chat(Component.literal("[ReplayVault] Clip too short — keep recording at least "
+                            + RvConfig.get().minSegmentSeconds + "s.").withStyle(ChatFormatting.YELLOW));
+                    return;
+                }
+                long end = b.markSegmentStop();
+                long duration = Math.max(0, end - segmentStartDuration);
+                segmentDurationsMs.add(duration);
+                recording = false;
+                chat(Component.literal("[ReplayVault] Clip saved (" + format(duration)
+                        + "). It uploads when you leave the server.").withStyle(ChatFormatting.GREEN));
+            }
+        } catch (Throwable t) {
+            disableBackend(t);
+        }
+    }
+
+    private RecorderBackend backend() {
+        if (backend != null || backendFailed) return backend;
+        if (!FabricLoader.getInstance().isModLoaded("replaymod")) {
+            if (!warnedMissingReplayMod && Minecraft.getInstance().player != null) {
+                warnedMissingReplayMod = true;
+                chat(Component.literal("[ReplayVault] The Replay Mod is not installed, so nothing can be recorded. Get it from replaymod.com")
+                        .withStyle(ChatFormatting.RED));
+            }
+            return null;
+        }
+        try {
+            // Fully wire the bridge before publishing it, so a failure mid-setup leaves clean
+            // state for the next-tick retry instead of a half-initialized backend.
+            RecorderBackend b = new ReplayModBridge();
+            if (RvConfig.get().manageReplayModSettings && !settingsApplied) {
+                b.applyManagedSettings();
+                settingsApplied = true;
+            }
+            UploadManager.get().setBackend(b);
+            backend = b;
+        } catch (Throwable t) {
+            // Replay Mod present but not initialized yet, or an incompatible version.
+            if (t instanceof IllegalStateException) {
+                return null; // try again next tick
+            }
+            disableBackend(t);
+        }
+        return backend;
+    }
+
+    /** Re-apply managed settings when the config toggle changes. */
+    public void onConfigSaved() {
+        settingsApplied = false;
+        if (backend != null && RvConfig.get().manageReplayModSettings) {
+            try {
+                backend.applyManagedSettings();
+                settingsApplied = true;
+            } catch (Throwable t) {
+                disableBackend(t);
+            }
+        }
+    }
+
+    private void disableBackend(Throwable t) {
+        LOG.error("[ReplayVault] Replay Mod integration failed — disabling. Installed Replay Mod version is likely incompatible.", t);
+        backend = null;
+        backendFailed = true;
+        recording = false;
+        chat(Component.literal("[ReplayVault] Replay Mod integration failed and was disabled — see the log.")
+                .withStyle(ChatFormatting.RED));
+    }
+
+    // HUD accessors
+    public boolean isRecording() {
+        return recording;
+    }
+
+    public long recordingElapsedMs() {
+        return Math.max(0, lastKnownDuration - segmentStartDuration);
+    }
+
+    public boolean showRecordHint() {
+        return !recording && captureWasActive && System.currentTimeMillis() < hintUntilMs;
+    }
+
+    public static String format(long ms) {
+        long s = ms / 1000;
+        return String.format("%d:%02d", s / 60, s % 60);
+    }
+
+    private static void chat(Component msg) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            if (mc.player != null) {
+                mc.player.displayClientMessage(msg, false);
+            }
+        });
+    }
+}

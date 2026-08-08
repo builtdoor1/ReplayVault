@@ -1,0 +1,182 @@
+{
+  "_note": "Fictional demo data for ReplayVault demo mode (config.js API_BASE = ''). Every object uses the exact field names and types of the /api/v1 contract (ReplaySummary + detail fields), so pointing the site at a real backend requires zero code changes. All players, UUIDs, hashes and timestamps are fake.",
+
+  "players": [
+    {
+      "uuid": "a1f83f5a-2e44-4a3e-9c1d-7b0f43c2d8e1",
+      "username": "Notchless",
+      "firstSeenAt": 1770681600000
+    },
+    {
+      "uuid": "3c9b7d21-58fa-4c0e-b7aa-91d2e6f0c4b3",
+      "username": "CrystalPvPGod",
+      "firstSeenAt": 1773446400000
+    },
+    {
+      "uuid": "7d42a0c9-16b3-4f5d-8e2a-c05f9b3d71a6",
+      "username": "builtdoor",
+      "firstSeenAt": 1776816000000
+    }
+  ],
+
+  "replays": [
+    {
+      "id": "d4q8s1vv7m2k9c3e",
+      "uploaderUuid": "7d42a0c9-16b3-4f5d-8e2a-c05f9b3d71a6",
+      "uploaderName": "builtdoor",
+      "title": "window trap in skywars finals",
+      "durationMs": 305000,
+      "recordedAt": 1785891600000,
+      "uploadedAt": 1785892000000,
+      "sizeBytes": 11534336,
+      "mcVersion": "1.21.11",
+      "serverName": "hypixel.net",
+      "hasThumbnail": true,
+      "protocol": 774,
+      "players": [
+        "7d42a0c9-16b3-4f5d-8e2a-c05f9b3d71a6",
+        "9f8e7d6c-5b4a-4392-8170-6e5d4c3b2a19",
+        "5e2d9a41-7c30-48b6-a1f4-3d8b62e97c05"
+      ],
+      "sha256": "8f4e2a91c6d05b73e8a1f42c9b06d5e37a20c81f4b9d6e05c3a72f18e94b60d2"
+    },
+    {
+      "id": "k7f2m9q4x1c8b3z5",
+      "uploaderUuid": "3c9b7d21-58fa-4c0e-b7aa-91d2e6f0c4b3",
+      "uploaderName": "CrystalPvPGod",
+      "title": "clutch 3v1 at spawn",
+      "durationMs": 214000,
+      "recordedAt": 1785031200000,
+      "uploadedAt": 1785031500000,
+      "sizeBytes": 9437184,
+      "mcVersion": "1.21.11",
+      "serverName": "minemen.club",
+      "hasThumbnail": true,
+      "protocol": 774,
+      "players": [
+        "3c9b7d21-58fa-4c0e-b7aa-91d2e6f0c4b3",
+        "9f8e7d6c-5b4a-4392-8170-6e5d4c3b2a19",
+        "c07b3e58-91d2-4f6a-b845-2ea90d17f3c6",
+        "48d1f7a2-063e-4b5c-9d28-e71a50c94b83"
+      ],
+      "sha256": "2b7c91e04a8f5d63b2e90c14f7a86d35e01b94c72f8a60d5e13c48b9a726f0e1"
+    },
+    {
+      "id": "p3w6n8r2t5y1u4i7",
+      "uploaderUuid": "a1f83f5a-2e44-4a3e-9c1d-7b0f43c2d8e1",
+      "uploaderName": "Notchless",
+      "title": "bedwars 1v4 finale",
+      "durationMs": 743000,
+      "recordedAt": 1783733000000,
+      "uploadedAt": 1783733900000,
+      "sizeBytes": 25690112,
+      "mcVersion": "1.21.11",
+      "serverName": "hypixel.net",
+      "hasThumbnail": false,
+      "protocol": 774,
+      "players": [
+        "a1f83f5a-2e44-4a3e-9c1d-7b0f43c2d8e1",
+        "5e2d9a41-7c30-48b6-a1f4-3d8b62e97c05",
+        "c07b3e58-91d2-4f6a-b845-2ea90d17f3c6",
+        "b39a60e7-24c8-4d15-8f02-a6d94e35c17b",
+        "48d1f7a2-063e-4b5c-9d28-e71a50c94b83"
+      ],
+      "sha256": "e94d07b2a15c86f3e02d91b4c78a5f60d3e21a08c95b74f6e18d30a2c5b97f41"
+    },
+    {
+      "id": "b8c1d4e7f0a3g6h9",
+      "uploaderUuid": "3c9b7d21-58fa-4c0e-b7aa-91d2e6f0c4b3",
+      "uploaderName": "CrystalPvPGod",
+      "title": "crystal duel vs Notchless",
+      "durationMs": 512000,
+      "recordedAt": 1782349600000,
+      "uploadedAt": 1782350200000,
+      "sizeBytes": 18874368,
+      "mcVersion": "1.21.11",
+      "serverName": "pvplegacy.net",
+      "hasThumbnail": true,
+      "protocol": 774,
+      "players": [
+        "3c9b7d21-58fa-4c0e-b7aa-91d2e6f0c4b3",
+        "a1f83f5a-2e44-4a3e-9c1d-7b0f43c2d8e1"
+      ],
+      "sha256": "71c04f8be25a93d6e18b07c4f92a65d0e83b41f7a20c96d5b38e14a7c60d92f5"
+    },
+    {
+      "id": "z5x8c2v4b7n1m3q6",
+      "uploaderUuid": "a1f83f5a-2e44-4a3e-9c1d-7b0f43c2d8e1",
+      "uploaderName": "Notchless",
+      "title": "uhc top 3 — 25 minute grind",
+      "durationMs": 1494000,
+      "recordedAt": 1780105200000,
+      "uploadedAt": 1780107200000,
+      "sizeBytes": 40894464,
+      "mcVersion": "1.21.11",
+      "serverName": "stray.gg",
+      "hasThumbnail": false,
+      "protocol": 774,
+      "players": [
+        "a1f83f5a-2e44-4a3e-9c1d-7b0f43c2d8e1",
+        "b39a60e7-24c8-4d15-8f02-a6d94e35c17b",
+        "9f8e7d6c-5b4a-4392-8170-6e5d4c3b2a19"
+      ],
+      "sha256": "05d38a71f2c94e60b83d15a7c28f96e4d01b72a5c83f60e91d24b08a7c53f6e2"
+    },
+    {
+      "id": "j2l5o8a1s4d7f0g3",
+      "uploaderUuid": "3c9b7d21-58fa-4c0e-b7aa-91d2e6f0c4b3",
+      "uploaderName": "CrystalPvPGod",
+      "title": null,
+      "durationMs": 41000,
+      "recordedAt": 1780189200000,
+      "uploadedAt": 1780189400000,
+      "sizeBytes": 1310720,
+      "mcVersion": "1.21.11",
+      "serverName": "hypixel.net",
+      "hasThumbnail": false,
+      "protocol": 774,
+      "players": [
+        "3c9b7d21-58fa-4c0e-b7aa-91d2e6f0c4b3"
+      ],
+      "sha256": "c63e18f0a49d27b5e81c30f6a95d42e7b08a51c94f27d60e83b15a2c7f094d68"
+    },
+    {
+      "id": "q9w2e5r8t1y4u7i0",
+      "uploaderUuid": "a1f83f5a-2e44-4a3e-9c1d-7b0f43c2d8e1",
+      "uploaderName": "Notchless",
+      "title": "sumo sweep at minemen",
+      "durationMs": 187000,
+      "recordedAt": 1773456400000,
+      "uploadedAt": 1773456900000,
+      "sizeBytes": 6291456,
+      "mcVersion": "1.21.4",
+      "serverName": "minemen.club",
+      "hasThumbnail": true,
+      "protocol": 769,
+      "players": [
+        "a1f83f5a-2e44-4a3e-9c1d-7b0f43c2d8e1",
+        "48d1f7a2-063e-4b5c-9d28-e71a50c94b83"
+      ],
+      "sha256": "94b07d2e5a81f36c04e92b17d6f8a03c5e74d21b98f06a4c3e15d70b2a86c9f3"
+    },
+    {
+      "id": "m4n7b0v3c6x9z2l5",
+      "uploaderUuid": "7d42a0c9-16b3-4f5d-8e2a-c05f9b3d71a6",
+      "uploaderName": "builtdoor",
+      "title": "speedbridge fail compilation (live)",
+      "durationMs": 96000,
+      "recordedAt": 1776824000000,
+      "uploadedAt": 1776824300000,
+      "sizeBytes": 3565158,
+      "mcVersion": "1.21.11",
+      "serverName": "hypixel.net",
+      "hasThumbnail": false,
+      "protocol": 774,
+      "players": [
+        "7d42a0c9-16b3-4f5d-8e2a-c05f9b3d71a6",
+        "5e2d9a41-7c30-48b6-a1f4-3d8b62e97c05"
+      ],
+      "sha256": "3a85f10c7d29e64b08a53f92c61d40e7b28c95a04f71d63e80b24a15c97d6f02"
+    }
+  ]
+}

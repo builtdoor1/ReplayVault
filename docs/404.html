@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<title>ReplayVault</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         background: #0a0c0f; color: #8b95a3;
+         font: 14px system-ui, "Segoe UI", Roboto, sans-serif; }
+  a { color: #ff6b77; }
+</style>
+<script>
+(function () {
+  /* GitHub Pages SPA fallback.
+   * GH Pages serves this file for any path that doesn't exist. ReplayVault
+   * routes entirely via the URL hash, so a "deep link" is really
+   * <site base>/#/..., and any other path is just noise — we bounce back to
+   * the site base, preserving the hash if one is present.
+   *
+   * Base detection: on *.github.io project pages the site lives under
+   * /<repo>/, so the first path segment is treated as the base. On a custom
+   * domain (or a user/org root site) the base is "/". If you deploy
+   * somewhere unusual, hard-code BASE below (e.g. "/my-repo/").
+   */
+  var BASE = null; // e.g. "/my-repo/" — leave null for auto-detection
+  if (!BASE) {
+    var seg = location.pathname.split('/').filter(Boolean);
+    BASE = (/\.github\.io$/i.test(location.hostname) && seg.length > 0)
+      ? '/' + seg[0] + '/'
+      : '/';
+  }
+  var hash = location.hash || '#/';
+  /* Loop guard: if we're already AT the guessed base (i.e. the guess was
+   * wrong and pointed back at this 404), fall back to the site root. */
+  if (location.pathname === BASE) BASE = '/';
+  location.replace(BASE + hash);
+})();
+</script>
+</head>
+<body>
+<p>Redirecting to ReplayVault&hellip; <a href="./">click here if nothing happens</a>.</p>
+</body>
+</html>

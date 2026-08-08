@@ -1,0 +1,42 @@
+{
+  // ReplayVault API — Cloudflare Worker configuration.
+  // Placeholders you MUST fill in before `wrangler deploy` are marked FILL-ME-IN.
+  "name": "replayvault-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "replayvault-db",
+      // FILL-ME-IN: run `wrangler d1 create replayvault-db` and paste the
+      // "database_id" it prints here (a UUID like 1b2c3d4e-....).
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      // Created with `wrangler r2 bucket create replayvault-replays`.
+      // If you named your bucket differently, change bucket_name to match.
+      "bucket_name": "replayvault-replays"
+    }
+  ],
+
+  "vars": {
+    // Max accepted .mcpr upload size in bytes (default 150 MB).
+    "MAX_UPLOAD_BYTES": "157286400",
+    // Max accepted replay duration in milliseconds (default 2 hours).
+    "MAX_DURATION_MS": "7200000"
+  },
+
+  // Secrets are NOT set in this file. Before deploying, run:
+  //   wrangler secret put AUTH_SECRET
+  // and paste a long random string (e.g. 64 random hex chars). This is the
+  // HMAC key that signs upload tokens — keep it private, never commit it.
+
+  "observability": {
+    "enabled": true
+  }
+}

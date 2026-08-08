@@ -1,0 +1,43 @@
+{
+	"schemaVersion": 1,
+	"id": "replayvault",
+	"version": "${version}",
+	"name": "ReplayVault",
+	"description": "Press record, fight, stop. Your Replay Mod recording is uploaded to your public ReplayVault profile the moment you leave the server.",
+	"authors": [
+		"builtdoor"
+	],
+	"contact": {
+		"sources": "https://github.com/builtdoor1/ReplayVault"
+	},
+	"license": "MIT",
+	"icon": "assets/replayvault/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"replayvault.ReplayVaultClient"
+		],
+		"modmenu": [
+			"replayvault.integration.ModMenuIntegration"
+		]
+	},
+	"mixins": [
+		{
+			"config": "replayvault.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*",
+		"cloth-config": "*"
+	},
+	"recommends": {
+		"replaymod": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	}
+}
