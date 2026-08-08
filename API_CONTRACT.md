@@ -10,18 +10,31 @@ CORS: all `GET` endpoints send `Access-Control-Allow-Origin: *`. Upload/auth end
 ## Identity model
 
 - **UUID is the permanent identifier.** Usernames are display-only and refreshed on every verified upload.
-- Client-supplied UUID/username are **never trusted**. They are verified via the vanilla session-server handshake (same mechanism Minecraft servers use):
+- Client-supplied UUID/username are **never trusted**. They are verified with an **offline cryptographic proof** — Mojang's APIs WAF-block all requests from Cloudflare Workers (verified 2026-08-08: 403 block page from sessionserver.mojang.com, api.mojang.com, and api.minecraftservices.com), so the classic joinServer/hasJoined handshake cannot run server-side. Instead:
 
 ```
 1. mod  → POST /api/v1/auth/handshake        {"uuid": "<dashed-uuid>", "username": "<claimed>"}
         ← 200 {"serverId": "<40 lowercase hex chars>", "expiresInSeconds": 300}
-2. mod  → MinecraftSessionService.joinServer(profileId, accessToken, serverId)   (Mojang session server)
-3. mod  → POST /api/v1/auth/verify           {"uuid": "<dashed-uuid>", "serverId": "<from step 1>"}
-        ← backend GETs https://sessionserver.mojang.com/session/minecraft/hasJoined?username=<claimed>&serverId=<serverId>
-          and requires the returned profile id == claimed uuid
-        ← 200 {"token": "<opaque>", "expiresInSeconds": 3600, "username": "<canonical name from Mojang>"}
+2. mod  → POST /api/v1/auth/verify {
+             "uuid": "<dashed-uuid>", "serverId": "<from step 1>",
+             "certPublicKey":  "<b64 X.509 DER of the player's Mojang-issued profile key>",
+             "certExpiresAtMs": <epoch ms>,
+             "certSignature":  "<b64 — Mojang's SHA1withRSA signature over [uuid_msb i64][uuid_lsb i64][expiresAtMs i64][DER]>",
+             "nonceSignature": "<b64 — player's SHA256withRSA signature over the ASCII serverId>",
+             "skinPropertyValue": "<the profile's base64 textures property>",
+             "skinPropertySignature": "<b64 — Mojang's SHA1withRSA signature over the value string>"
+           }
+        ← backend verifies, entirely offline, against Mojang's published signing keys
+          (playerCertificateKeys / profilePropertyKeys from api.minecraftservices.com/publickeys,
+          embedded in the worker; env MOJANG_KEYS_JSON overrides if Mojang ever rotates):
+          (a) the certificate is Mojang-signed for exactly this uuid and unexpired,
+          (b) the nonce signature proves possession of the certificate's private key,
+          (c) the textures property is Mojang-signed and its profileId == uuid; its
+              profileName becomes the canonical username.
+        ← 200 {"token": "<opaque>", "expiresInSeconds": 3600, "username": "<canonical name>"}
 ```
 
+- The mod obtains the certificate via `Minecraft.getProfileKeyPairManager().prepareKeyPair()` and the signed property via `sessionService.fetchProfile(uuid, true)` — both client-side calls Mojang permits. The mod's session access token is never sent to the backend.
 - `serverId` is a server-generated single-use nonce, TTL 300 s, bound to the claimed uuid+username.
 - `token` is an opaque HMAC-SHA256-signed blob `{u: uuid, n: canonicalName, e: unixExpiry}`; the backend alone can mint/verify it. Lifetime 1 h.
 

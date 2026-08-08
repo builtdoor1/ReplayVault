@@ -1,0 +1,55 @@
+
+ ⛅️ wrangler 4.120.0
+────────────────────
+Successfully created tail, expires at 2026-08-09T01:05:39Z
+Connected to replayvault-api, waiting for logs...
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:50:50 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:51:05 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:51:20 PM
+POST https://replayvault-api.builtdor.workers.dev/api/v1/auth/handshake - Ok @ 8/8/2026, 12:51:22 PM
+POST https://replayvault-api.builtdor.workers.dev/api/v1/auth/verify - Ok @ 8/8/2026, 12:51:22 PM
+  (log) hasJoined non-200 403 user builtdoor body: <!DOCTYPE html PUBLIC '-//W3C//DTD XHTML 1.0 Transitional//EN' 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd'>
+<html xmlns='http://www.w3.org/1999/xhtml'>
+
+<head>
+    <meta content='text/html; charset=utf-8' http-equiv='content-type' />
+    <style type='text/css'>
+        body {
+         
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:51:35 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:51:51 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:52:06 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:52:21 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:52:36 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:52:51 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:53:07 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:53:22 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:53:37 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:53:52 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:54:08 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:54:23 PM
+POST https://replayvault-api.builtdor.workers.dev/api/v1/auth/handshake - Ok @ 8/8/2026, 12:54:28 PM
+POST https://replayvault-api.builtdor.workers.dev/api/v1/auth/verify - Ok @ 8/8/2026, 12:54:29 PM
+  (log) hasJoined non-200 403 user builtdoor body: <!DOCTYPE html PUBLIC '-//W3C//DTD XHTML 1.0 Transitional//EN' 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd'>
+<html xmlns='http://www.w3.org/1999/xhtml'>
+
+<head>
+    <meta content='text/html; charset=utf-8' http-equiv='content-type' />
+    <style type='text/css'>
+        body {
+         
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:54:38 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:54:53 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:55:08 PM
+POST https://replayvault-api.builtdor.workers.dev/api/v1/auth/handshake - Ok @ 8/8/2026, 12:55:24 PM
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:55:24 PM
+POST https://replayvault-api.builtdor.workers.dev/api/v1/auth/verify - Ok @ 8/8/2026, 12:55:24 PM
+  (log) hasJoined non-200 403 user builtdoor body: <!DOCTYPE html PUBLIC '-//W3C//DTD XHTML 1.0 Transitional//EN' 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd'>
+<html xmlns='http://www.w3.org/1999/xhtml'>
+
+<head>
+    <meta content='text/html; charset=utf-8' http-equiv='content-type' />
+    <style type='text/css'>
+        body {
+         
+GET https://replayvault-api.builtdor.workers.dev/api/v1/recent - Ok @ 8/8/2026, 12:55:39 PM

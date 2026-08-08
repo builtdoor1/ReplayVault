@@ -1,0 +1,99 @@
+{
+    "wallTime": 35,
+    "cpuTime": 3,
+    "truncated": false,
+    "executionModel": "stateless",
+    "outcome": "ok",
+    "scriptVersion": {
+        "id": "025c63ca-10ad-4ad3-8969-34afaa33a769"
+    },
+    "scriptName": "replayvault-api",
+    "diagnosticsChannelEvents": [],
+    "exceptions": [],
+    "logs": [],
+    "eventTimestamp": 1786215943055,
+    "event": {
+        "request": {
+            "url": "https://replayvault-api.builtdor.workers.dev/api/v1/players?q=no",
+            "method": "GET",
+            "headers": {
+                "accept": "*/*",
+                "accept-encoding": "gzip, br",
+                "cf-connecting-ip": "2603:8001:5ef0:7f60:459b:ead9:7267:733e",
+                "cf-ipcountry": "US",
+                "cf-ray": "a280cb4be8f12b8f",
+                "cf-visitor": "{\"scheme\":\"https\"}",
+                "connection": "Keep-Alive",
+                "host": "replayvault-api.builtdor.workers.dev",
+                "user-agent": "curl/8.19.0",
+                "x-forwarded-proto": "https",
+                "x-real-ip": "2603:8001:5ef0:7f60:459b:ead9:7267:733e"
+            },
+            "cf": {
+                "httpProtocol": "HTTP/1.1",
+                "requestPriority": "",
+                "edgeRequestKeepAliveStatus": 1,
+                "requestHeaderNames": {},
+                "clientTcpRtt": 15,
+                "clientQuicRtt": 0,
+                "colo": "LAX",
+                "asn": 20001,
+                "asOrganization": "Charter Communications Inc",
+                "country": "US",
+                "isEUCountry": false,
+                "city": "San Diego",
+                "continent": "NA",
+                "region": "California",
+                "regionCode": "CA",
+                "timezone": "America/Los_Angeles",
+                "longitude": "-117.16472",
+                "latitude": "32.71571",
+                "postalCode": "92101",
+                "metroCode": "825",
+                "tlsVersion": "TLSv1.2",
+                "tlsCipher": "ECDHE-ECDSA-AES128-GCM-SHA256",
+                "tlsClientRandom": "62YxeYwWsw00JL/jIlH77RmmwTLH4PR5eTILjgW7BPw=",
+                "tlsClientCiphersSha1": "GJcAVYYR5euWkdBVulg0t1WT0C4=",
+                "tlsClientExtensionsSha1": "A/C2tr9TDZO5bgITAwG5/QuiV/M=",
+                "tlsClientExtensionsSha1Le": "es/Kq7xS7zSo5GDAqqJ3GfblvtI=",
+                "tlsExportedAuthenticator": {
+                    "clientHandshake": "c7e6ac89749e05ebd5bd24ff56e078f6b26f27124f40a937357bc795dea37477",
+                    "serverHandshake": "72da7526b0dfbb7413764cb3ab3ff5c457426e4af3317429af0841a756bfe586",
+                    "clientFinished": "8ff212f6a3f18ca0ea0086c23da84138d9a4dd87318b577a8dc4a454760bbaef",
+                    "serverFinished": "3f9c3329d1223c6673bec6e819b56e5f4a0e4170eb956648e92ab74aae20d420"
+                },
+                "tlsClientHelloLength": "210",
+                "tlsClientAuth": {
+                    "certPresented": "0",
+                    "certVerified": "NONE",
+                    "certRevoked": "0",
+                    "certIssuerDN": "",
+                    "certSubjectDN": "",
+                    "certIssuerDNRFC2253": "",
+                    "certSubjectDNRFC2253": "",
+                    "certIssuerDNLegacy": "",
+                    "certSubjectDNLegacy": "",
+                    "certSerial": "",
+                    "certIssuerSerial": "",
+                    "certSKI": "",
+                    "certIssuerSKI": "",
+                    "certFingerprintSHA1": "",
+                    "certFingerprintSHA256": "",
+                    "certNotBefore": "",
+                    "certNotAfter": "",
+                    "certRFC9440": "",
+                    "certRFC9440TooLarge": false,
+                    "certChainRFC9440": "",
+                    "certChainRFC9440TooLarge": false
+                },
+                "verifiedBotCategory": "",
+                "edgeL4": {
+                    "deliveryRate": 259856
+                }
+            }
+        },
+        "response": {
+            "status": 200
+        }
+    }
+}
