@@ -102,12 +102,12 @@ final class ReplayScanner {
                         && meta.date() <= session.endMs + SESSION_WINDOW_SLACK_MS;
                 if (!inWindow) continue;
 
-                Long matched = null;
+                UploadState.Segment matched = null;
                 long bestDelta = Long.MAX_VALUE;
-                for (Long expected : session.segmentDurationsMs) {
-                    long delta = Math.abs(expected - meta.durationMs());
+                for (UploadState.Segment seg : session.segments) {
+                    long delta = Math.abs(seg.durationMs - meta.durationMs());
                     if (delta <= DURATION_TOLERANCE_MS && delta < bestDelta) {
-                        matched = expected;
+                        matched = seg;
                         bestDelta = delta;
                     }
                 }
@@ -116,8 +116,8 @@ final class ReplayScanner {
                     continue;
                 }
 
-                session.segmentDurationsMs.remove(matched);
-                if (session.segmentDurationsMs.isEmpty()) {
+                session.segments.remove(matched);
+                if (session.segments.isEmpty()) {
                     it.remove();
                 }
 
@@ -128,7 +128,15 @@ final class ReplayScanner {
                 job.durationMs = meta.durationMs();
                 String name = file.getFileName().toString();
                 job.title = name.endsWith(".mcpr") ? name.substring(0, name.length() - 5) : name;
-                job.videoFile = findClipVideo(meta);
+                // The video was bound to this clip the moment the record key was released;
+                // sidecar time-matching is only a fallback for pre-0.2.1 leftovers.
+                job.videoFile = matched.videoFile != null ? matched.videoFile : findClipVideo(meta);
+                if (job.videoFile != null) {
+                    try {
+                        Files.deleteIfExists(Path.of(job.videoFile + ".json"));
+                    } catch (IOException ignored) {
+                    }
+                }
                 state.queue.add(job);
                 state.seenKeys.add(key);
                 LOG.info("[ReplayVault] queued {} ({} ms) for upload", file.getFileName(), meta.durationMs());

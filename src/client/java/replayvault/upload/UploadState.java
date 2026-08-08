@@ -25,10 +25,26 @@ public final class UploadState {
     private static final Logger LOG = LoggerFactory.getLogger("replayvault");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
+    /** One explicitly recorded clip: its length plus the screen-capture bound at stop time. */
+    public static final class Segment {
+        public long durationMs;
+        public String videoFile;
+
+        public Segment() {
+        }
+
+        public Segment(long durationMs, String videoFile) {
+            this.durationMs = durationMs;
+            this.videoFile = videoFile;
+        }
+    }
+
     public static final class PendingSession {
         public long startMs;
         public long endMs;
-        public List<Long> segmentDurationsMs = new ArrayList<>();
+        public List<Segment> segments = new ArrayList<>();
+        /** Legacy field (pre-0.2.1) — migrated into {@link #segments} on load. */
+        public List<Long> segmentDurationsMs;
     }
 
     public static final class UploadJob {
@@ -72,6 +88,13 @@ public final class UploadState {
                     if (s.pendingSessions == null) s.pendingSessions = new ArrayList<>();
                     if (s.queue == null) s.queue = new ArrayList<>();
                     if (s.seenKeys == null) s.seenKeys = new HashSet<>();
+                    for (PendingSession ps : s.pendingSessions) {
+                        if (ps.segments == null) ps.segments = new ArrayList<>();
+                        if (ps.segmentDurationsMs != null) {
+                            for (Long d : ps.segmentDurationsMs) ps.segments.add(new Segment(d, null));
+                            ps.segmentDurationsMs = null;
+                        }
+                    }
                     return s;
                 }
             }

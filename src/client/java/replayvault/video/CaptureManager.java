@@ -71,11 +71,12 @@ public final class CaptureManager {
     }
 
     /**
-     * Stops capturing. The mp4 finalization (ffmpeg flush) runs via {@code background}; on
-     * success a sidecar json (clip start + duration) is written next to the mp4 so the upload
-     * scanner can pair it with the .mcpr that appears at disconnect.
+     * Stops capturing and returns the mp4 path this clip is bound to (null if no capture ran).
+     * The mp4 finalization (ffmpeg flush) runs via {@code background}; on failure the file is
+     * deleted, and downstream consumers skip missing files. A sidecar json (clip start +
+     * duration) is also written for crash-recovery reconciliation.
      */
-    public static void stop(long durationMs, Consumer<Runnable> background) {
+    public static Path stop(long durationMs, Consumer<Runnable> background) {
         FrameCapture activeCapture = capture;
         VideoEncoder activeEncoder = encoder;
         Path file = outputFile;
@@ -83,7 +84,7 @@ public final class CaptureManager {
         capture = null;
         encoder = null;
         outputFile = null;
-        if (activeCapture == null || activeEncoder == null) return;
+        if (activeCapture == null || activeEncoder == null) return null;
 
         // Let in-flight GPU readbacks drain on the render thread; resources free themselves.
         activeCapture.beginStop();
@@ -109,6 +110,7 @@ public final class CaptureManager {
                 }
             }
         });
+        return file;
     }
 
     /** Called every frame by the runTick mixin. */

@@ -24,13 +24,18 @@ public final class Ffmpeg {
     private static final String DOWNLOAD_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
 
     private static volatile String resolved;
+    private static volatile long lastFailedProbeMs;
     /** Set once at mod init (config dir); tests point it at a temp dir. */
     public static volatile Path baseDir = Path.of(System.getProperty("java.io.tmpdir"));
 
-    /** Returns the ffmpeg executable to use, or null if none is available yet. */
+    /**
+     * Returns the ffmpeg executable to use, or null if none is available yet. Probing spawns a
+     * process, so a negative result is cached for 60 s — the record key must never stall on it.
+     */
     public static String locate() {
         String cached = resolved;
         if (cached != null) return cached;
+        if (System.currentTimeMillis() - lastFailedProbeMs < 60_000) return null;
         Path downloaded = downloadedPath();
         if (Files.isRegularFile(downloaded) && probe(downloaded.toString())) {
             return resolved = downloaded.toString();
@@ -38,6 +43,7 @@ public final class Ffmpeg {
         if (probe("ffmpeg")) {
             return resolved = "ffmpeg";
         }
+        lastFailedProbeMs = System.currentTimeMillis();
         return null;
     }
 

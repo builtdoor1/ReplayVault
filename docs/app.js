@@ -389,21 +389,6 @@ function skeletonPlayerCards(n) {
         h('div', { class: 'skel skel-line w40' }))));
 }
 
-let viewerScriptPromise = null;
-function loadViewerScript() {
-  if (window.RVViewer) return Promise.resolve();
-  if (!viewerScriptPromise) {
-    viewerScriptPromise = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'viewer.js';
-      s.onload = () => resolve();
-      s.onerror = () => { viewerScriptPromise = null; reject(new Error('could not load viewer.js')); };
-      document.head.append(s);
-    });
-  }
-  return viewerScriptPromise;
-}
-
 function downloadButton(r) {
   const url = api.downloadUrl(r.id);
   if (url) {
@@ -643,24 +628,6 @@ async function replayView(id, signal) {
           }, avatar(uuid, uuid, 32)))))
     : null;
 
-  const viewerHost = h('div', { class: 'viewer-host' });
-  const watchBtn = h('button', { class: 'btn btn-primary', type: 'button' }, icon('play') || '▶ ', 'Watch in browser');
-  watchBtn.addEventListener('click', async () => {
-    if (api.demo) { toast('Demo replays have no real file to play.'); return; }
-    watchBtn.disabled = true;
-    watchBtn.textContent = 'Loading viewer…';
-    try {
-      await loadViewerScript();
-      window.RVViewer.mount(viewerHost, api.downloadUrl(r.id), r);
-      watchBtn.remove();
-      viewerHost.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    } catch (err) {
-      watchBtn.disabled = false;
-      watchBtn.textContent = 'Watch in browser';
-      toast('Viewer failed to load: ' + (err.message || err));
-    }
-  });
-
   const videoUrl = api.videoUrl(r);
   const media = videoUrl
     ? (() => {
@@ -683,10 +650,8 @@ async function replayView(id, signal) {
           avatar(r.uploaderUuid, r.uploaderName, 28),
           h('a', { href: '#/player/' + encodeURIComponent(r.uploaderUuid), text: r.uploaderName }),
           h('span', { class: 'when', text: 'uploaded ' + timeAgo(r.uploadedAt) })),
-        h('div', { class: 'action-row' }, watchBtn, downloadButton(r), shareBtn),
+        h('div', { class: 'action-row' }, downloadButton(r), shareBtn),
         meta)),
-    h('div', { class: 'viewer-note', text: 'The browser viewer is a top-down tactical playback of the recorded packets — positions, aim and attacks. For the full 3D POV, download the file and open it in the Replay Mod.' }),
-    viewerHost,
     playerStrip,
     sectionHead('How do I watch this?'),
     h('div', { class: 'howto' },

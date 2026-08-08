@@ -33,6 +33,8 @@ public final class RvConfig {
     public boolean captureVideo = true;
     public int videoFps = 30;
     public int videoHeight = 720;
+    /** Keep the local mp4 after it uploaded (they add up — ~20-30 MB per minute). */
+    public boolean keepLocalVideos = false;
 
     public static RvConfig get() {
         if (instance == null) {

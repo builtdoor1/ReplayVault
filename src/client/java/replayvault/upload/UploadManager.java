@@ -77,7 +77,63 @@ public final class UploadManager {
                 }
             }
         }
+        worker.execute(() -> reconcileOrphanVideos(state));
         worker.scheduleWithFixedDelay(this::pumpSafe, 3, 3, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Attaches leftover clip videos (mp4 + sidecar still on disk) to already-uploaded replays
+     * whose video never made it — e.g. clips recorded before the 0.2.1 pairing fix. Matching is
+     * by clip length against the job the scanner already validated.
+     */
+    private void reconcileOrphanVideos(UploadState state) {
+        try {
+            Path videos = RvConfig.dir().resolve("videos");
+            if (!Files.isDirectory(videos)) return;
+            List<Path> sidecars;
+            try (var list = Files.list(videos)) {
+                sidecars = list.filter(p -> p.getFileName().toString().endsWith(".mp4.json")).toList();
+            }
+            if (sidecars.isEmpty()) return;
+            int attached = 0;
+            for (Path sidecar : sidecars) {
+                long dur;
+                try {
+                    JsonObject o = GSON.fromJson(Files.readString(sidecar, java.nio.charset.StandardCharsets.UTF_8), JsonObject.class);
+                    dur = o.get("durationMs").getAsLong();
+                } catch (Exception e) {
+                    continue;
+                }
+                Path mp4 = videos.resolve(sidecar.getFileName().toString().replace(".mp4.json", ".mp4"));
+                if (!Files.isRegularFile(mp4)) continue;
+                UploadState.UploadJob best = null;
+                long bestDelta = 5000;
+                synchronized (state) {
+                    for (UploadState.UploadJob job : state.queue) {
+                        if (!"DONE".equals(job.state) || job.replayId == null || job.videoFile != null) continue;
+                        long delta = Math.abs(job.durationMs - dur);
+                        if (delta <= bestDelta) {
+                            bestDelta = delta;
+                            best = job;
+                        }
+                    }
+                    if (best != null) {
+                        best.videoFile = mp4.toString();
+                        best.state = "VIDEO_PENDING";
+                        best.attempts = 0;
+                        best.nextAttemptMs = 0;
+                        attached++;
+                    }
+                }
+                if (best != null) Files.deleteIfExists(sidecar);
+            }
+            if (attached > 0) {
+                state.save();
+                LOG.info("[ReplayVault] attaching {} previously unpaired clip video(s)", attached);
+            }
+        } catch (Exception e) {
+            LOG.debug("[ReplayVault] orphan video reconciliation failed", e);
+        }
     }
 
     public void setBackend(RecorderBackend backend) {
@@ -93,13 +149,13 @@ public final class UploadManager {
      * Called by the RecordController when a session with recorded clips ends. Runs on the client
      * thread, so the disk write is handed to the worker.
      */
-    public void expectSession(long startMs, long endMs, List<Long> segmentDurationsMs) {
+    public void expectSession(long startMs, long endMs, List<UploadState.Segment> segments) {
         UploadState state = UploadState.get();
         synchronized (state) {
             UploadState.PendingSession session = new UploadState.PendingSession();
             session.startMs = startMs;
             session.endMs = endMs;
-            session.segmentDurationsMs = segmentDurationsMs;
+            session.segments = segments;
             state.pendingSessions.add(session);
         }
         worker.execute(state::save);
@@ -148,7 +204,8 @@ public final class UploadManager {
         }
         boolean hasWork;
         synchronized (state) {
-            hasWork = state.queue.stream().anyMatch(j -> "PENDING".equals(j.state));
+            hasWork = state.queue.stream()
+                    .anyMatch(j -> "PENDING".equals(j.state) || "VIDEO_PENDING".equals(j.state));
         }
         if (cfg.apiBaseUrl.isEmpty()) {
             pausedNoEndpoint = hasWork;
@@ -288,6 +345,13 @@ public final class UploadManager {
             int code = response.statusCode();
             if (code == 204) {
                 uploadThumbnail(job, video, token, cfg);
+                if (!RvConfig.get().keepLocalVideos) {
+                    try {
+                        Files.deleteIfExists(video);
+                        Files.deleteIfExists(Path.of(job.videoFile + ".json"));
+                    } catch (IOException ignored) {
+                    }
+                }
                 finish(job, state, "DONE", null, job.replayId);
             } else if (code == 401) {
                 authClient().invalidate();

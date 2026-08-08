@@ -47,7 +47,7 @@ The jar lands in `build/libs/`. ReplayMod is a `modCompileOnly` dependency serve
 
 ## Watching a replay
 
-A `.mcpr` is not a video — it is the recorded packet stream, replayed inside Minecraft. Download it from a profile, drop it into `.minecraft/replay_recordings/`, and open the Replay Viewer from the main menu. The website walks visitors through this. (See [DECISIONS.md](DECISIONS.md) for why the site hosts replay files rather than rendered videos.)
+Every clip records an **MP4 screen capture of your POV** alongside the Replay Mod file (ffmpeg sets itself up automatically on first join), and the website plays it in a normal video player — that's the primary way to watch. The `.mcpr` download stays on every replay page for the full 3D experience: drop it into `.minecraft/replay_recordings/` and open the Replay Viewer from the main menu. (See [DECISIONS.md](DECISIONS.md) for the architecture reasoning, and [docs/capture-1.21.11.md](docs/capture-1.21.11.md) for how capture stays FPS-neutral.)
 
 ## License
 

@@ -10,6 +10,7 @@ import replayvault.compat.RecorderBackend;
 import replayvault.compat.ReplayModBridge;
 import replayvault.config.RvConfig;
 import replayvault.upload.UploadManager;
+import replayvault.upload.UploadState;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +32,7 @@ public final class RecordController {
 
     private boolean captureWasActive;
     private long sessionStartWallMs;
-    private final List<Long> segmentDurationsMs = new ArrayList<>();
+    private final List<UploadState.Segment> segments = new ArrayList<>();
 
     private boolean recording;
     private long segmentStartDuration;
@@ -59,15 +60,43 @@ public final class RecordController {
         captureWasActive = active;
     }
 
+    private static final java.util.concurrent.atomic.AtomicBoolean ffmpegSetupStarted =
+            new java.util.concurrent.atomic.AtomicBoolean();
+
     private void onSessionStart() {
         sessionStartWallMs = System.currentTimeMillis();
-        segmentDurationsMs.clear();
+        segments.clear();
         recording = false;
         segmentStartDuration = 0;
         lastKnownDuration = 0;
         if (RvConfig.get().showHints) {
             hintUntilMs = System.currentTimeMillis() + 8000;
         }
+        ensureFfmpeg();
+    }
+
+    /**
+     * Clips should always carry video: if ffmpeg is missing, set it up automatically in the
+     * background (probing spawns processes, so even the check runs off-thread).
+     */
+    private void ensureFfmpeg() {
+        if (!RvConfig.get().captureVideo || !ffmpegSetupStarted.compareAndSet(false, true)) {
+            return;
+        }
+        UploadManager.get().runInBackground(() -> {
+            if (replayvault.video.Ffmpeg.locate() != null) return;
+            chat(Component.literal("[ReplayVault] Setting up video recording (one-time ~90 MB ffmpeg download)…")
+                    .withStyle(ChatFormatting.AQUA));
+            try {
+                replayvault.video.Ffmpeg.download(status ->
+                        chat(Component.literal("[ReplayVault] " + status).withStyle(ChatFormatting.AQUA)));
+            } catch (Exception e) {
+                ffmpegSetupStarted.set(false); // allow a retry next session
+                chat(Component.literal("[ReplayVault] Video setup failed (" + e.getMessage()
+                        + "). Clips upload without video; run /rvault ffmpeg to retry.")
+                        .withStyle(ChatFormatting.RED));
+            }
+        });
     }
 
     private void onSessionEnd() {
@@ -76,16 +105,16 @@ public final class RecordController {
             // Disconnected mid-clip: the Replay Mod writes everything up to the disconnect,
             // so the clip runs from our start marker to the end of the capture.
             long estimate = Math.max(0, lastKnownDuration - segmentStartDuration);
-            segmentDurationsMs.add(estimate);
+            java.nio.file.Path video = replayvault.video.CaptureManager.stop(estimate, UploadManager.get()::runInBackground);
+            segments.add(new UploadState.Segment(estimate, video == null ? null : video.toString()));
             recording = false;
-            replayvault.video.CaptureManager.stop(estimate, UploadManager.get()::runInBackground);
         }
-        if (!segmentDurationsMs.isEmpty()) {
-            UploadManager.get().expectSession(sessionStartWallMs, now, new ArrayList<>(segmentDurationsMs));
-            int n = segmentDurationsMs.size();
+        if (!segments.isEmpty()) {
+            UploadManager.get().expectSession(sessionStartWallMs, now, new ArrayList<>(segments));
+            int n = segments.size();
             chat(Component.literal("[ReplayVault] " + n + (n == 1 ? " clip" : " clips")
                     + " saved by the Replay Mod — uploading now.").withStyle(ChatFormatting.AQUA));
-            segmentDurationsMs.clear();
+            segments.clear();
         }
     }
 
@@ -116,7 +145,7 @@ public final class RecordController {
                 boolean video = replayvault.video.CaptureManager.start(System.currentTimeMillis());
                 if (!video && RvConfig.get().captureVideo && !warnedNoFfmpeg) {
                     warnedNoFfmpeg = true;
-                    chat(Component.literal("[ReplayVault] No video for this clip: ffmpeg is not installed. Run /rvault ffmpeg to set it up (the .mcpr still uploads).")
+                    chat(Component.literal("[ReplayVault] No video for this clip yet — video setup is still finishing in the background (the .mcpr still uploads).")
                             .withStyle(ChatFormatting.YELLOW));
                 }
                 chat(Component.literal("[ReplayVault] Recording" + (video ? " (with video)" : "")
@@ -132,9 +161,9 @@ public final class RecordController {
                 }
                 long end = b.markSegmentStop();
                 long duration = Math.max(0, end - segmentStartDuration);
-                segmentDurationsMs.add(duration);
+                java.nio.file.Path video = replayvault.video.CaptureManager.stop(duration, UploadManager.get()::runInBackground);
+                segments.add(new UploadState.Segment(duration, video == null ? null : video.toString()));
                 recording = false;
-                replayvault.video.CaptureManager.stop(duration, UploadManager.get()::runInBackground);
                 chat(Component.literal("[ReplayVault] Clip saved (" + format(duration)
                         + "). It uploads when you leave the server.").withStyle(ChatFormatting.GREEN));
             }
