@@ -14,10 +14,10 @@ window.RV_CONFIG = {
    * banner marks the data as fake, and Download buttons become inert
    * (tooltip "demo") since there are no real files behind them.
    * Setting a real URL switches demo mode off; no other changes needed. */
-  API_BASE: "",
+  API_BASE: "https://replayvault-api.builtdor.workers.dev",
 
   /* Footer "Get the mod" link. Leave "" until there is a public release
    * page (Modrinth / GitHub Releases); the link shows a "coming soon"
    * notice while empty. */
-  MOD_DOWNLOAD_URL: ""
+  MOD_DOWNLOAD_URL: "https://github.com/builtdoor1/ReplayVault/releases/tag/v0.1.0-alpha"
 };

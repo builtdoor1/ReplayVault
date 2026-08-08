@@ -11,7 +11,7 @@
       "database_name": "replayvault-db",
       // FILL-ME-IN: run `wrangler d1 create replayvault-db` and paste the
       // "database_id" it prints here (a UUID like 1b2c3d4e-....).
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "74b640d4-9e15-4b16-91d7-4144d60e19ce"
     }
   ],
 
